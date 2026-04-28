@@ -346,6 +346,16 @@ def home():
                     <strong>HTTP Flood</strong>
                     <span class="sim-sub">50 concurrent &middot; rate limit test</span>
                 </button>
+                <button class="sim-btn" id="btnSQLi"
+                    onclick="simSQLi('btnSQLi')" style="background:#e65100;">
+                    <strong>SQL Injection</strong>
+                    <span class="sim-sub">5 payloads &middot; SID&nbsp;9000030</span>
+                </button>
+                <button class="sim-btn" id="btnXSS"
+                    onclick="simXSS('btnXSS')" style="background:#00695c;">
+                    <strong>XSS</strong>
+                    <span class="sim-sub">4 payloads &middot; SID&nbsp;9000033</span>
+                </button>
             </div>
             <div class="sim-progress-wrap"><div id="simProgress" class="sim-progress"></div></div>
             <div id="simLog" class="sim-log">Ready — click a button to start a simulation.</div>
@@ -398,6 +408,65 @@ def home():
         log.textContent += count + ' requests in ' + ms + 'ms\\n' + summary + '\\n';
         log.textContent += '\\nCheck fast.log — 401/403 thresholds may have fired.\\n';
         prog.style.width = '100%';
+        btn.disabled = false;
+        setTimeout(() => {{ prog.style.width = '0%'; }}, 2500);
+    }}
+
+    async function simSQLi(btnId) {{
+        const log = document.getElementById('simLog');
+        const prog = document.getElementById('simProgress');
+        const btn = document.getElementById(btnId);
+        const payloads = [
+            "/?id=1%27%20OR%20%271%27%3D%271",
+            "/?q=1%20UNION%20SELECT%201%2C2%2C3",
+            "/?search=admin%27--%20",
+            "/?user=1%27%20AND%20sleep(5)--%20",
+            "/?id=%27%20OR%201%3D1%20--%20"
+        ];
+        btn.disabled = true;
+        log.textContent = 'SQL injection: firing ' + payloads.length + ' payloads...\\n';
+        prog.style.width = '0%';
+        for (let i = 0; i < payloads.length; i++) {{
+            try {{
+                const r = await fetch(payloads[i]);
+                log.textContent += '[' + (i+1) + '] ' + decodeURIComponent(payloads[i]).slice(0,45) + '\\n      → HTTP ' + r.status + '\\n';
+            }} catch(e) {{
+                log.textContent += '[' + (i+1) + '] error\\n';
+            }}
+            prog.style.width = ((i+1) / payloads.length * 100) + '%';
+            log.scrollTop = log.scrollHeight;
+            await new Promise(res => setTimeout(res, 250));
+        }}
+        log.textContent += '\\nDone! Watch fast.log for SID 9000030.\\n';
+        btn.disabled = false;
+        setTimeout(() => {{ prog.style.width = '0%'; }}, 2500);
+    }}
+
+    async function simXSS(btnId) {{
+        const log = document.getElementById('simLog');
+        const prog = document.getElementById('simProgress');
+        const btn = document.getElementById(btnId);
+        const payloads = [
+            "/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E",
+            "/?search=%3Cscript%20src%3Dhttp%3A%2F%2Fevil.com%3E%3C%2Fscript%3E",
+            "/?name=%3Cimg%20src%3Dx%20onerror%3Dalert(document.cookie)%3E",
+            "/?comment=%3Cscript%3Edocument.location%3D%27http%3A%2F%2Fevil.com%2F%27%3C%2Fscript%3E"
+        ];
+        btn.disabled = true;
+        log.textContent = 'XSS: firing ' + payloads.length + ' payloads...\\n';
+        prog.style.width = '0%';
+        for (let i = 0; i < payloads.length; i++) {{
+            try {{
+                const r = await fetch(payloads[i]);
+                log.textContent += '[' + (i+1) + '] ' + decodeURIComponent(payloads[i]).slice(0,45) + '\\n      → HTTP ' + r.status + '\\n';
+            }} catch(e) {{
+                log.textContent += '[' + (i+1) + '] error\\n';
+            }}
+            prog.style.width = ((i+1) / payloads.length * 100) + '%';
+            log.scrollTop = log.scrollHeight;
+            await new Promise(res => setTimeout(res, 250));
+        }}
+        log.textContent += '\\nDone! Watch fast.log for SID 9000033.\\n';
         btn.disabled = false;
         setTimeout(() => {{ prog.style.width = '0%'; }}, 2500);
     }}
