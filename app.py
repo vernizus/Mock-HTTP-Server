@@ -177,6 +177,26 @@ def home():
         }}
         .api-path {{ font-family: monospace; font-size: 14px; color: #333; }}
         .api-desc {{ font-size: 12px; color: #999; margin-left: auto; }}
+        .sim-panel {{ background: #16213e; border-radius: 10px; padding: 20px; margin-top: 4px; }}
+        .sim-grid {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; margin-bottom: 14px; }}
+        .sim-btn {{
+            border: none; cursor: pointer; border-radius: 8px; color: white;
+            padding: 14px 10px; text-align: center; display: flex;
+            flex-direction: column; align-items: center; gap: 4px;
+            transition: all 0.2s ease; font-family: inherit;
+        }}
+        .sim-btn:hover {{ transform: translateY(-2px); filter: brightness(1.15); box-shadow: 0 6px 18px rgba(0,0,0,0.35); }}
+        .sim-btn:disabled {{ opacity: 0.45; cursor: not-allowed; transform: none; filter: none; box-shadow: none; }}
+        .sim-btn strong {{ font-size: 14px; }}
+        .sim-btn .sim-sub {{ font-size: 10px; opacity: 0.82; line-height: 1.3; }}
+        .sim-progress-wrap {{ background: #0f3460; border-radius: 3px; height: 5px; margin-bottom: 10px; }}
+        .sim-progress {{ height: 5px; background: #e94560; border-radius: 3px; width: 0; transition: width 0.25s; }}
+        .sim-log {{
+            background: #0a1628; border-radius: 6px; padding: 12px 14px;
+            font-family: 'Courier New', monospace; font-size: 12px; color: #7ec8e3;
+            min-height: 72px; max-height: 150px; overflow-y: auto;
+            white-space: pre; line-height: 1.6;
+        }}
     </style>
 </head>
 <body>
@@ -303,7 +323,85 @@ def home():
                 <span class="api-desc">Health check</span>
             </div>
         </div>
+
+        <hr class="divider">
+
+        <div class="cat-title" style="background:#7f0000;">Attack Simulation
+            <span style="font-weight:400;font-size:10px;opacity:0.75;margin-left:6px;">triggers Suricata rules 9000080 &amp; 9000081</span>
+        </div>
+        <div class="sim-panel">
+            <div class="sim-grid">
+                <button class="sim-btn" id="btnBrute401"
+                    onclick="simBrute(401,10,'btnBrute401')" style="background:#c62828;">
+                    <strong>Brute Force 401</strong>
+                    <span class="sim-sub">10 &times; /401 &middot; SID&nbsp;9000080</span>
+                </button>
+                <button class="sim-btn" id="btnBrute403"
+                    onclick="simBrute(403,10,'btnBrute403')" style="background:#6a1b9a;">
+                    <strong>Brute Force 403</strong>
+                    <span class="sim-sub">10 &times; /403 &middot; SID&nbsp;9000081</span>
+                </button>
+                <button class="sim-btn" id="btnFlood"
+                    onclick="simFlood(50,'btnFlood')" style="background:#b71c1c;">
+                    <strong>HTTP Flood</strong>
+                    <span class="sim-sub">50 concurrent &middot; rate limit test</span>
+                </button>
+            </div>
+            <div class="sim-progress-wrap"><div id="simProgress" class="sim-progress"></div></div>
+            <div id="simLog" class="sim-log">Ready — click a button to start a simulation.</div>
+        </div>
     </div>
+    <script>
+    async function simBrute(code, count, btnId) {{
+        const log = document.getElementById('simLog');
+        const prog = document.getElementById('simProgress');
+        const btn = document.getElementById(btnId);
+        btn.disabled = true;
+        log.textContent = 'Brute force /' + code + ': sending ' + count + ' requests...\\n';
+        prog.style.width = '0%';
+        for (let i = 1; i <= count; i++) {{
+            try {{
+                const r = await fetch('/' + code);
+                log.textContent += '[' + i + '/' + count + '] HTTP ' + r.status + '\\n';
+            }} catch(e) {{
+                log.textContent += '[' + i + '/' + count + '] network error\\n';
+            }}
+            prog.style.width = (i / count * 100) + '%';
+            log.scrollTop = log.scrollHeight;
+            await new Promise(res => setTimeout(res, 150));
+        }}
+        const sid = code == 401 ? '9000080' : '9000081';
+        log.textContent += '\\nDone! Watch fast.log for SID ' + sid + ' alert.\\n';
+        btn.disabled = false;
+        setTimeout(() => {{ prog.style.width = '0%'; }}, 2500);
+    }}
+
+    async function simFlood(count, btnId) {{
+        const log = document.getElementById('simLog');
+        const prog = document.getElementById('simProgress');
+        const btn = document.getElementById(btnId);
+        const eps = ['/', '/401', '/403', '/404', '/500', '/429'];
+        btn.disabled = true;
+        log.textContent = 'HTTP flood: firing ' + count + ' concurrent requests...\\n';
+        prog.style.width = '35%';
+        const t0 = Date.now();
+        const results = await Promise.allSettled(
+            [...Array(count)].map((_, i) => fetch(eps[i % eps.length]).then(r => r.status))
+        );
+        const ms = Date.now() - t0;
+        const tally = {{}};
+        results.forEach(r => {{
+            const k = r.status === 'fulfilled' ? String(r.value) : 'err';
+            tally[k] = (tally[k] || 0) + 1;
+        }});
+        const summary = Object.keys(tally).sort().map(k => k + ':' + tally[k] + 'x').join('  ');
+        log.textContent += count + ' requests in ' + ms + 'ms\\n' + summary + '\\n';
+        log.textContent += '\\nCheck fast.log — 401/403 thresholds may have fired.\\n';
+        prog.style.width = '100%';
+        btn.disabled = false;
+        setTimeout(() => {{ prog.style.width = '0%'; }}, 2500);
+    }}
+    </script>
 </body>
 </html>"""
 
